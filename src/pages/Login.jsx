@@ -18,49 +18,35 @@ export default function Login() {
   const [error, setError] = useState("");
 
   async function submit(event) {
-
     event.preventDefault();
     setError("");
 
     try {
+      const response = await API.post("/api/v1/auth/login", {
+        email,
+        password,
+      });
 
-        const response = await API.post(
-            "/api/v1/auth/login",
-            {
-                email: email,
-                password: password
-            }
-        );
+      const token = response.data?.data?.token;
 
-        console.log("Login response:", response.data);
+      if (!token) {
+        setError("Login successful but token was not received");
+        return;
+      }
 
-        const token = response.data?.data?.token;
-
-        if (!token) {
-            setError("Login successful but token was not received");
-            return;
-        }
-
-        localStorage.setItem("token", token);
-
-        localStorage.setItem(
-            "user",
-            JSON.stringify(response.data.data.user)
-        );
-
-        window.location.href = "/dashboard";
-
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(response.data.data.user));
+      window.location.href = "/dashboard";
     } catch (error) {
-
-        console.log("Login error:", error.response?.data);
-
-        setError(
-            error.response?.data?.message || "Login failed"
-        );
-
+      const message =
+        error.response?.data?.message ||
+        (error.request
+          ? "Cannot reach the API. Start the backend or set VITE_API_URL to its address."
+          : error.message) ||
+        "Login failed";
+      setError(message);
     }
-
-}
+  }
   return (
     <LoginPage>
       <LoginCard>
