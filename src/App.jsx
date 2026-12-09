@@ -26,19 +26,42 @@ import Users from "./pages/Users";
 import Analytics from "./pages/Analytics";
 import SettingsPage from "./pages/Settings";
 
-function LayoutShell({ children }) {
+function getStoredUser() {
+  const storedUser = localStorage.getItem("user");
+  if (!storedUser) return null;
+
+  try {
+    const user = JSON.parse(storedUser);
+    return user && typeof user === "object" ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+function LayoutShell({ children, user }) {
   const nav = useNavigate();
   const location = useLocation();
   const links = [
     ["/dashboard", "Dashboard", LayoutDashboard],
     ["/tasks", "Tasks", ListTodo],
-    ["/users", "Users", UsersIcon],
-    ["/analytics", "Analytics", BarChart3],
+    ...(user.role === "admin"
+      ? [
+          ["/users", "Users", UsersIcon],
+          ["/analytics", "Analytics", BarChart3],
+        ]
+      : []),
     ["/settings", "Settings", SettingsIcon],
   ];
 
-  // TODO: Add logout behavior when you implement authentication.
-  function logout() {}
+ function logout() {
+
+    localStorage.removeItem("token");
+
+    localStorage.removeItem("user");
+
+    window.location.href = "/login";
+
+}
 
   return (
     <Shell>
@@ -47,7 +70,7 @@ function LayoutShell({ children }) {
           Pulse<span>Works</span>
         </Brand>
         <div>
-          Student Workspace
+          {user.role === "admin" ? "Admin Workspace" : "Student Workspace"}
           <button onClick={logout} style={{ marginLeft: 12 }}>
             Logout
           </button>
@@ -74,8 +97,17 @@ function LayoutShell({ children }) {
   );
 }
 
-function WorkspacePage({ children }) {
-  return <LayoutShell>{children}</LayoutShell>;
+function WorkspacePage({ children, adminOnly = false }) {
+  const user = getStoredUser();
+
+  if (!localStorage.getItem("token") || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (adminOnly && user.role !== "admin") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <LayoutShell user={user}>{children}</LayoutShell>;
 }
 
 export default function App() {
@@ -87,9 +119,9 @@ export default function App() {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<WorkspacePage><Dashboard /></WorkspacePage>} />
         <Route path="/tasks" element={<WorkspacePage><Tasks /></WorkspacePage>} />
-        <Route path="/tasks/create" element={<WorkspacePage><CreateTask /></WorkspacePage>} />
-        <Route path="/users" element={<WorkspacePage><Users /></WorkspacePage>} />
-        <Route path="/analytics" element={<WorkspacePage><Analytics /></WorkspacePage>} />
+        <Route path="/tasks/create" element={<WorkspacePage adminOnly><CreateTask /></WorkspacePage>} />
+        <Route path="/users" element={<WorkspacePage adminOnly><Users /></WorkspacePage>} />
+        <Route path="/analytics" element={<WorkspacePage adminOnly><Analytics /></WorkspacePage>} />
         <Route path="/settings" element={<WorkspacePage><SettingsPage /></WorkspacePage>} />
       </Routes>
     </>

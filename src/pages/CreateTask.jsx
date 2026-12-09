@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import API from "../services/api";
 import {
   Title,
   Muted,
@@ -23,9 +24,23 @@ export default function CreateTask() {
     assignedTo: "",
   });
   const [error, setError] = useState("");
+  const [loadingUsers, setLoadingUsers] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  // TODO: Load users who can be assigned a task.
-  async function loadUsers() {}
+  async function loadUsers() {
+    setError("");
+    setLoadingUsers(true);
+    try {
+      const response = await API.get("/api/v1/user/getAllUsers");
+      setUsers(response.data.data.filter((user) => user.status !== false));
+    } catch (error) {
+      setError(
+        error.response?.data?.message || "Unable to load users for assignment",
+      );
+    } finally {
+      setLoadingUsers(false);
+    }
+  }
 
   useEffect(() => {
     loadUsers();
@@ -35,9 +50,26 @@ export default function CreateTask() {
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  // TODO: Submit the new task and navigate back to the task list.
   async function submit(event) {
     event.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      await API.post("/api/v1/task/createTask", {
+        taskName: form.title,
+        taskDescription: form.description,
+        priority: form.priority,
+        assignTo: form.assignedTo,
+      });
+      nav("/tasks");
+    } catch (error) {
+      setError(
+        error.response?.data?.message || "Unable to create and assign task",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -74,19 +106,26 @@ export default function CreateTask() {
               value={form.assignedTo}
               onChange={change}
               required
+              disabled={loadingUsers || users.length === 0}
             >
-              <option value="">Select user</option>
-              {users
-                .filter((user) => !user.blocked)
-                .map((user) => (
-                  <option key={user._id} value={user._id}>
-                    {user.name} ({user.email})
-                  </option>
-                ))}
+              <option value="">
+                {loadingUsers
+                  ? "Loading users..."
+                  : users.length === 0
+                    ? "No active users available"
+                    : "Select user"}
+              </option>
+              {users.map((user) => (
+                <option key={user._id} value={user._id}>
+                  {user.name} ({user.email})
+                </option>
+              ))}
             </Select>
           </Field>
           {error && <ErrorText>{error}</ErrorText>}
-          <Button>Create &amp; Assign Task</Button>
+          <Button type="submit" disabled={loadingUsers || submitting}>
+            {submitting ? "Creating..." : "Create & Assign Task"}
+          </Button>
         </Form>
       </Card>
     </>

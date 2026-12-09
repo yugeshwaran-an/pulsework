@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import API from "../services/api";
 import {
   LoginPage,
   LoginCard,
@@ -16,11 +17,50 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  // TODO: Add frontend login behavior here.
-  function submit(event) {
-    event.preventDefault();
-  }
+  async function submit(event) {
 
+    event.preventDefault();
+    setError("");
+
+    try {
+
+        const response = await API.post(
+            "/api/v1/auth/login",
+            {
+                email: email,
+                password: password
+            }
+        );
+
+        console.log("Login response:", response.data);
+
+        const token = response.data?.data?.token;
+
+        if (!token) {
+            setError("Login successful but token was not received");
+            return;
+        }
+
+        localStorage.setItem("token", token);
+
+        localStorage.setItem(
+            "user",
+            JSON.stringify(response.data.data.user)
+        );
+
+        window.location.href = "/dashboard";
+
+    } catch (error) {
+
+        console.log("Login error:", error.response?.data);
+
+        setError(
+            error.response?.data?.message || "Login failed"
+        );
+
+    }
+
+}
   return (
     <LoginPage>
       <LoginCard>
